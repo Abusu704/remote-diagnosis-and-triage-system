@@ -37,3 +37,23 @@ TEST_DATABASE_URL='mysql+pymysql://user:pw@localhost/healthcare_test?charset=utf
 ## Moving pieces you must replace before real patient data
 See "Manual configuration" in the delivery notes: clinical sign-off on `app/services/triage_rules.py`, secrets, HTTPS,
 backups, a verified MySQL host, Paystack/Gemini keys, and a courier integration for delivery.
+## AI Triage and Safety Module
+
+This module provides:
+
+- Patient symptom processing.
+- AI-powered symptom summarization using Google Gemini.
+- Basic emergency warning sign detection.
+- Preliminary care pathway routing.
+- First-aid guidance retrieval.
+- Basic response safety checks.
+
+### AI Integration
+
+Google Gemini is used to summarize patient information.
+It does not make diagnoses or independently determine emergency decisions.
+
+### Additional Dependencies
+
+- python-dotenv
+- google-genai
