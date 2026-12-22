@@ -91,3 +91,31 @@ pytest -q
    encryption, retention/deletion controls, monitoring and privacy review are still
    required before handling real patient data.
 6. Configure production CORS origins and HTTPS. Never commit `.env` or secrets.
+
+
+## Database models (initial foundation)
+
+The database layer now includes SQLAlchemy models for:
+
+- `User`: account identity, email, password hash, role and activation state.
+- `Patient`: patient profile linked one-to-one to a user.
+- `Doctor`: clinician profile, unique licence number and an explicit verification flag (new doctor profiles are unverified by default).
+- `Consultation`: a patient request, optionally assigned to a doctor, with a controlled workflow status.
+
+The initial Alembic revision is `20261222_0001`. Alembic imports `app.models` to register model metadata.
+
+### Apply the initial migration
+
+After configuring `.env` and installing dependencies, run:
+
+```powershell
+alembic upgrade head
+```
+
+To run the test suite:
+
+```powershell
+pytest -q
+```
+
+These are persistence foundations, not a production-ready clinical system. Consultation reasons may contain sensitive health information: use access controls, encryption, audit logging, retention rules and applicable privacy/legal review before handling real patient data. Doctor verification must be completed by an authorized human process; the flag is not automatic proof of licensure. No model or endpoint makes a diagnosis or independently determines clinical urgency.
