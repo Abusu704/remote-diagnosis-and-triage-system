@@ -1,8 +1,8 @@
 # Remote Diagnosis and Triage System — AI Triage Prototype
 
-A small FastAPI prototype that accepts patient-reported symptoms, checks a limited set
-of demonstration warning phrases, optionally creates a neutral Gemini summary, and
-returns a conservative preliminary pathway.
+A FastAPI prototype that accepts patient-reported symptoms, checks a limited set
+of demonstration warning phrases, optionally creates a neutral Gemini summary,
+and returns a conservative preliminary pathway.
 
 > **Clinical safety:** This repository is not a clinically validated triage protocol
 > or a medical device. Do not use it to make real patient-care decisions. A negative
@@ -23,19 +23,37 @@ On macOS/Linux, activate with `source .venv/bin/activate`.
 API: `http://127.0.0.1:8000`; interactive docs: `http://127.0.0.1:8000/docs`.
 
 Set `GEMINI_API_KEY` in your local `.env` to enable optional summarization.
-Set `GEMINI_MODEL` to a model available to your Google AI project. Gemini is not
-used to detect emergencies or decide the care pathway.
+Gemini is not used to detect emergencies or decide the care pathway.
+
+## Database foundation
+
+The initial SQLAlchemy foundation is in `app/database/`:
+
+- `app/core/config.py` — loads application settings from environment variables and `.env`.
+- `app/database/base.py` — shared declarative base for future ORM models.
+- `app/database/connection.py` — creates the SQLAlchemy engine and session factory, and exposes `get_db` for FastAPI dependencies.
+- `alembic/env.py` — loads the shared model metadata and database URL for migrations.
+
+The default database URL in code is local SQLite so the application can be imported
+without requiring MySQL. The supplied `.env.example` uses MySQL. To use MySQL locally,
+make sure MySQL is running and keep the URL's host, username, password and database
+name consistent with your local server.
+
+The database session dependency is ready, but the current API endpoints do not yet
+read or write database records. No ORM entities or migration revisions have been
+created yet. We will add models before generating the first migration; do not expect
+`alembic upgrade head` to create tables at this stage.
 
 ## Docker
 
 ```bash
-docker build -t remote-triage .
-docker run --env-file .env -p 8000:8000 remote-triage
+Copy-Item .env.example .env   # PowerShell; create and configure .env first
+docker compose up --build
 ```
 
-The Dockerfile starts the root-level `main.py` application. It does not run Alembic
-migrations because this repository currently has no migration environment or
-database-backed AI-triage implementation.
+Docker Compose starts MySQL, Redis and the API. The API receives its MySQL URL from
+the Compose service configuration. The current application does not yet use Redis,
+and database migrations are not automatically run at container startup.
 
 ## Tests
 
@@ -46,6 +64,9 @@ pytest -q
 ## Current module layout
 
 - `main.py` — FastAPI request validation and orchestration.
+- `app/core/` — application settings.
+- `app/database/` — SQLAlchemy base, engine and session dependency.
+- `alembic/` — migration environment (no model revisions yet).
 - `symptom_checker/` — patient-input normalization.
 - `red_flag_detection/` — limited phrase-based demonstration checks.
 - `triage/` — conservative pathway selection from explicit inputs.
@@ -54,7 +75,7 @@ pytest -q
 - `first_aid/` — lookup for clinician-approved entries (currently empty).
 - `tests/` — unit tests.
 
-## Known limitations and work still required
+## Known limitations and next development work
 
 1. The red-flag phrase list is deliberately small and is not clinically complete.
    It needs clinician-authored rules, multilingual/local phrasing, validation data,
@@ -66,7 +87,7 @@ pytest -q
    clinical reviewer, authoritative source, review date, and versioning.
 4. The safety function checks explicit flags and response presence; it is not
    a reliable natural-language diagnosis or medication classifier.
-5. Add authentication, consent, access controls, audit logging, encryption,
-   retention/deletion controls, monitoring, and a privacy review before handling
-   real patient data.
+5. Database models, authentication, consent, access controls, audit logging,
+   encryption, retention/deletion controls, monitoring and privacy review are still
+   required before handling real patient data.
 6. Configure production CORS origins and HTTPS. Never commit `.env` or secrets.
