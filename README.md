@@ -1,59 +1,72 @@
-# Healthcare Backend
+# Remote Diagnosis and Triage System — AI Triage Prototype
 
-FastAPI + MySQL + SQLAlchemy modular monolith, following the *Backend Development Plan* (phases 1-10).
+A small FastAPI prototype that accepts patient-reported symptoms, checks a limited set
+of demonstration warning phrases, optionally creates a neutral Gemini summary, and
+returns a conservative preliminary pathway.
 
-## Run locally
-```bash
-python -m venv .venv && source .venv/bin/activate        # Windows: .venv\Scripts\activate
+> **Clinical safety:** This repository is not a clinically validated triage protocol
+> or a medical device. Do not use it to make real patient-care decisions. A negative
+> red-flag result does not rule out an emergency. Clinical content and rules require
+> review, validation, and approval by qualified healthcare professionals before use.
+
+## Run locally (Windows PowerShell)
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-cp .env.example .env          # then edit DATABASE_URL and SECRET_KEY
-alembic upgrade head          # creates all tables
-python -m scripts.create_admin you@example.com "Your Name"
-uvicorn app.main:app --reload
+Copy-Item .env.example .env
+uvicorn main:app --reload
 ```
-Open http://localhost:8000/docs (interactive API docs / OpenAPI contract for the Flutter team) and `GET /health`.
 
-Or with Docker: `docker compose up --build` (MySQL + Redis + API).
+On macOS/Linux, activate with `source .venv/bin/activate`.
+API: `http://127.0.0.1:8000`; interactive docs: `http://127.0.0.1:8000/docs`.
+
+Set `GEMINI_API_KEY` in your local `.env` to enable optional summarization.
+Set `GEMINI_MODEL` to a model available to your Google AI project. Gemini is not
+used to detect emergencies or decide the care pathway.
+
+## Docker
+
+```bash
+docker build -t remote-triage .
+docker run --env-file .env -p 8000:8000 remote-triage
+```
+
+The Dockerfile starts the root-level `main.py` application. It does not run Alembic
+migrations because this repository currently has no migration environment or
+database-backed AI-triage implementation.
 
 ## Tests
+
 ```bash
-pytest -q                                    # SQLite, no setup needed
-TEST_DATABASE_URL='mysql+pymysql://user:pw@localhost/healthcare_test?charset=utf8mb4' pytest -q   # real MySQL
+pytest -q
 ```
 
-## Layout
-`app/core` config/security/deps · `app/models` tables · `app/schemas` Pydantic · `app/routers` endpoints (thin) ·
-`app/services` business rules and integrations · `alembic/` migrations · `tests/`
+## Current module layout
 
-## Key rules baked in
-* Public registration = patient only. GP/pharmacy/admin accounts are created by an admin (`POST /api/admin/users`).
-* Red-flag rules run first and override everything; emergencies are `escalated`, never queued. AI (optional, consent-gated)
-  can only raise urgency by one level and never clears a flag.
-* Prescription codes: random, stored hashed, shown only to the patient, single-use, expiring, atomic claim.
-* Payments: price set server-side, signed webhooks (HMAC-SHA512), idempotent via conditional UPDATE + unique ledger rows,
-  amounts compared to what was requested, balance derived from the ledger. Amounts are integer pesewas.
-* Every sensitive read/write is written to `audit_logs`.
+- `main.py` — FastAPI request validation and orchestration.
+- `symptom_checker/` — patient-input normalization.
+- `red_flag_detection/` — limited phrase-based demonstration checks.
+- `triage/` — conservative pathway selection from explicit inputs.
+- `ai_service/` — optional Gemini summarization only.
+- `safety/` — response gates based on explicit trusted flags.
+- `first_aid/` — lookup for clinician-approved entries (currently empty).
+- `tests/` — unit tests.
 
-## Moving pieces you must replace before real patient data
-See "Manual configuration" in the delivery notes: clinical sign-off on `app/services/triage_rules.py`, secrets, HTTPS,
-backups, a verified MySQL host, Paystack/Gemini keys, and a courier integration for delivery.
-## AI Triage and Safety Module
+## Known limitations and work still required
 
-This module provides:
-
-- Patient symptom processing.
-- AI-powered symptom summarization using Google Gemini.
-- Basic emergency warning sign detection.
-- Preliminary care pathway routing.
-- First-aid guidance retrieval.
-- Basic response safety checks.
-
-### AI Integration
-
-Google Gemini is used to summarize patient information.
-It does not make diagnoses or independently determine emergency decisions.
-
-### Additional Dependencies
-
-- python-dotenv
-- google-genai
+1. The red-flag phrase list is deliberately small and is not clinically complete.
+   It needs clinician-authored rules, multilingual/local phrasing, validation data,
+   and documented false-negative/false-positive testing.
+2. There is no clinically approved urgency classifier yet. Until one is implemented,
+   non-emergency cases return `assessment_required`; the system must not guess
+   between urgent and routine GP care.
+3. The first-aid knowledge base is empty. Do not add guidance without a qualified
+   clinical reviewer, authoritative source, review date, and versioning.
+4. The safety function checks explicit flags and response presence; it is not
+   a reliable natural-language diagnosis or medication classifier.
+5. Add authentication, consent, access controls, audit logging, encryption,
+   retention/deletion controls, monitoring, and a privacy review before handling
+   real patient data.
+6. Configure production CORS origins and HTTPS. Never commit `.env` or secrets.
