@@ -6,8 +6,8 @@ from sqlalchemy import engine_from_config, pool
 from app.core.config import settings
 from app.database.base import Base
 
-# Import model modules here as they are added so Alembic can discover metadata.
-# Example: from app.models import user, patient
+# Import models so their tables are registered in Base.metadata for autogeneration.
+import app.models  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:
