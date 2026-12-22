@@ -1,23 +1,20 @@
-# First-aid guidance approved by the clinical team.
-# Add guidance only after it has been verified by a qualified reviewer.
-
+# Add entries only after verification and approval by qualified clinicians.
 approved_guidance = {}
 
 
 def get_first_aid_guidance(condition):
-    """
-    Retrieves approved first-aid guidance for a condition.
-    """
+    """Retrieve a clinically approved entry; never invent missing guidance."""
+    if not isinstance(condition, str) or not condition.strip():
+        return {
+            "available": False,
+            "message": "A valid condition name is required.",
+        }
 
-    guidance = approved_guidance.get(condition.lower())
-
+    guidance = approved_guidance.get(" ".join(condition.casefold().split()))
     if guidance is None:
         return {
             "available": False,
-            "message": "No approved first-aid guidance is available."
+            "message": "No approved first-aid guidance is available.",
         }
 
-    return {
-        "available": True,
-        "guidance": guidance
-    }
+    return {"available": True, "guidance": guidance}
