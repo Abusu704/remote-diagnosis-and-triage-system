@@ -13,7 +13,10 @@ from symptom_checker.symptom_service import process_symptoms
 from triage.gp_routing import determine_care_pathway
 
 
+from payments import payments_router
+
 app = FastAPI(title="AI Triage and Safety Service")
+app.include_router(payments_router)
 
 _default_origins = [
     "http://localhost:5500",
